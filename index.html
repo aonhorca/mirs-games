@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Slipstream and Beacon, the games for the MIRS seat module.">
+  <title>MIRS Games</title>
+  <link rel="icon" href="shared/assets/compass.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="shared/styles.css">
+  <link rel="stylesheet" href="shared/arcade.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="masthead">
+      <div class="brand">
+        <span class="brand-icon"><svg aria-hidden="true"><use href="shared/assets/icons.svg#i-compass"/></svg></span>
+        <span><strong>MIRS</strong> Games<small>Seat module</small></span>
+      </div>
+    </header>
+    <main class="arcade">
+      <div class="arcade-heading">
+        <h1>MIRS Games</h1>
+        <p>Choose a game. Both work with a keyboard or a Feather seat.</p>
+      </div>
+      <div class="game-list">
+        <a class="game-card arcade-link" href="games/slipstream/">
+          <div class="game-poster slipstream-poster" aria-hidden="true"></div>
+          <div class="game-caption">
+            <div><h2>Slipstream</h2><p>Steer your tugboat through the shifting ice.</p></div>
+            <span class="primary"><svg aria-hidden="true"><use href="shared/assets/icons.svg#i-play"/></svg> Play</span>
+          </div>
+        </a>
+        <a class="game-card arcade-link" href="games/beacon/">
+          <div class="game-poster beacon-poster" aria-hidden="true"><canvas id="beacon-preview"></canvas></div>
+          <div class="game-caption">
+            <div><h2>Beacon</h2><p>Hold the lighthouse beam steady to guide boats home.</p></div>
+            <span class="primary"><svg aria-hidden="true"><use href="shared/assets/icons.svg#i-play"/></svg> Play</span>
+          </div>
+        </a>
+      </div>
+    </main>
+  </div>
+  <script type="module">
+    import { LighthouseScene } from "./games/beacon/scene.mjs";
+    const preview = document.getElementById("beacon-preview");
+    const scene = new LighthouseScene(preview);
+    new ResizeObserver(() => scene.paint({ cover: true })).observe(preview);
+  </script>
+</body>
+</html>
