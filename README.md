@@ -16,7 +16,7 @@ Start any game and select **Full screen** in the play area’s upper-right contr
 
 | Game | Controls | Game guide |
 | --- | --- | --- |
-| [Slipstream](http://127.0.0.1:4174/games/slipstream/) | Two seat FSRs, keyboard, or touch | [Slipstream README](games/slipstream/README.md) |
+| [Slipstream](http://127.0.0.1:4174/games/slipstream/) | Four seat FSRs, keyboard, or touch | [Slipstream README](games/slipstream/README.md) |
 | [Beacon](http://127.0.0.1:4174/games/beacon/) | Four seat FSRs, keyboard, or pointer | [Beacon README](games/beacon/README.md) |
 | [Waypoint Quayside](http://127.0.0.1:4174/games/quayside/) | Four seat FSRs and four grip FSRs over USB or Bluetooth, keyboard, or touch | [Quayside README](games/quayside/README.md) |
 | [Waypoint Haul](http://127.0.0.1:4174/games/haul/) | Four grip FSRs over USB or Bluetooth, keyboard, or touch | [Haul README](games/haul/README.md) |

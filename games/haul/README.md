@@ -4,7 +4,7 @@ Start the [arcade’s local server](../../README.md) and open Haul. Choose **Key
 
 ## Grip Feather
 
-Use desktop Chrome on localhost or HTTPS. Select **Feather USB** or **Feather Bluetooth**, start the round and choose **Connect grip**. The existing [Waypoint Feather sketch](../../firmware/quayside_feather/quayside_feather.ino) runs on the grip module, with `QUAYSIDE_SEAT` set to `0`. It sends four grip readings at 50 Hz over USB at 115200 baud and advertises as **Waypoint Grip** over Bluetooth. USB serial monitors should be closed before connecting.
+Use desktop Chrome on localhost or HTTPS. Select **Feather USB** or **Feather Bluetooth**, start the round and choose **Connect grip**. The existing [Waypoint Feather sketch](../../firmware/quayside_feather/quayside_feather.ino) runs on the grip module, with `QUAYSIDE_SEAT` set to `0`. It sends four grip readings at 50 Hz over USB at 115200 baud and advertises as **Waypoint Grip** over Bluetooth. USB also accepts four ADC readings with no timestamp and timestamps them on receipt. Close any serial monitor before connecting.
 
 Capture the relaxed grip and two comfortable squeezes when prompted. Follow the moving band for six seconds. Haul can reuse a calibration captured by Haul or Quayside in the last 30 minutes for the same player ID in the same browser. Use **Recalibrate grip** before the first bite to make a fresh capture. The round freezes when the stream drops out and resumes after a second of continuous readings.
 

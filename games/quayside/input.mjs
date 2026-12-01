@@ -1,19 +1,14 @@
 import { clamp, withinRange } from "../beacon/game.mjs";
-import { lean, parseSample, SeatSignal, seated } from "../beacon/seat.mjs";
-import { FeatherPort } from "../../shared/feather-port.mjs";
+import { lean, SeatSignal, seated } from "../beacon/seat.mjs";
+import { FeatherPort, parseFsrSample } from "../../shared/feather-port.mjs";
 
 export const DROPOUT_MS = 500;
 export const GRIP_FILTER_MS = 32;
 const NUS_SERVICE = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
 const NUS_TX = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
 
-export function parseModuleSample(line, role, legacySeat = false) {
-  const comma = line.indexOf(",");
-  if (comma !== -1 && line.slice(0, comma).trim() === role) {
-    const payload = line.slice(comma + 1).trimStart();
-    return /^\d/.test(payload) ? parseSample(payload) : null;
-  }
-  return legacySeat && role === "seat" ? parseSample(line) : null;
+export function parseModuleSample(line, role, usb = false) {
+  return parseFsrSample(line, { role, allowUntagged: usb && role === "seat", allowRaw: usb });
 }
 
 class GripSignal {

@@ -1,6 +1,6 @@
 # Slipstream
 
-A browser game for the MIRS seat module. Steer a red tugboat through the frozen strait with two force-sensitive resistors or the arrow keys. The game and voyage exports run in the browser.
+A browser game for the MIRS seat module. Steer a red tugboat through the frozen strait with four force-sensitive resistors or the arrow keys. The game and voyage exports run in the browser.
 
 ## Run locally
 
@@ -14,13 +14,22 @@ Open [Slipstream on localhost](http://127.0.0.1:4174/games/slipstream/) in deskt
 
 ## Set up the Feather
 
-1. Connect the force-sensitive resistor voltage-divider outputs to **A2** and **A3** on the Adafruit ESP32 Feather V2. The sketch labels A2 left and A3 right. The browser adapts to reversed sides during the left/right holds. Each divider's reading should rise with pressure.
-2. Use a USB data cable and close the Arduino Serial Monitor before connecting from Chrome. The game accepts the connected board’s existing two-column stream at 115200 baud. For a fresh board, use Arduino IDE to select **Adafruit Feather ESP32 V2** and upload [slipstream_seat.ino](../../firmware/slipstream_seat/slipstream_seat.ino).
-3. In Slipstream, choose **Feather seat**, select **Connect Feather**, and select the board’s USB serial port. Start the upright, left, and right timed holds when comfortably in position. Return upright for the departure countdown.
+Connect one force-sensitive resistor voltage divider per seat quadrant. Each reading should rise with pressure.
 
-The included sketch samples both pins at 50 Hz and writes raw 12-bit ADC readings at 115200 baud in the PRD’s `t_ms,fl,fr,bl,br` format, with the rear inputs set to zero. The frontend also accepts `t_ms,left,right` and `left,right` lines. You can check the stream in the Arduino Serial Monitor at 115200 baud before connecting to the game. Select **Disconnect Feather** in the harbour to release the port.
+| Quadrant | Feather pin |
+| --- | --- |
+| Front left | A2 |
+| Front right | A3 |
+| Back left | A4 |
+| Back right | A5 |
 
-During a voyage, either sensor can carry your weight. Play pauses when both sensors are unloaded or the sensor stream stops. The countdown starts once either sensor has registered pressure for one second. If a reading looks stuck at its minimum or maximum, check that both inputs change as you lean and that they rise under pressure.
+1. In Arduino IDE, select **Adafruit Feather ESP32 V2** and upload [slipstream_seat.ino](../../firmware/slipstream_seat/slipstream_seat.ino). Reflash boards running the older two-sensor sketch to enable the rear inputs.
+2. Use a USB data cable and check for `t_ms,fl,fr,bl,br` in the Serial Monitor at 115200 baud. The sketch samples all four sensors at 50 Hz as raw 12-bit readings. Check that each channel responds to pressure in the corresponding quadrant. Close the Serial Monitor before connecting in Chrome.
+3. In Slipstream, choose **Feather seat**, select **Connect Feather**, and select the board’s USB serial port. Start with your normal weight on the seat. The upright hold records your own baseline pressure. Shift left and right for the next holds and watch the four live readings to confirm the sensors respond. Return upright for the departure countdown.
+
+Slipstream adds the front and back readings on each side to steer. It also accepts the tagged `seat,t_ms,fl,fr,bl,br` stream from the [Waypoint sketch](../../firmware/quayside_feather/quayside_feather.ino) when that sketch is configured for the seat. It also accepts four ADC readings without a board timestamp, in `fl,fr,bl,br` order, and timestamps them on receipt. You can use the same four-sensor seat across Slipstream, Beacon and Quayside over USB.
+
+The voyage pauses when seat pressure drops or the sensor stream stops. Put weight back on the seat to resume. Select **Disconnect Feather** in the harbour to release the port.
 
 [Adafruit Feather V2 pinout](https://learn.adafruit.com/adafruit-esp32-feather-v2/pinouts) · [Chrome Web Serial documentation](https://developer.chrome.com/docs/capabilities/serial/)
 

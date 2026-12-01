@@ -1,3 +1,24 @@
+export function parseFsrSample(line, { role = "seat", allowUntagged = true, allowRaw = allowUntagged } = {}) {
+  const fields = line.trim().split(",").map(field => field.trim());
+  const tagged = fields[0] === role;
+  const raw = !tagged && allowRaw && fields.length === 4;
+  if (tagged) fields.shift();
+  else if (!raw && !allowUntagged) return null;
+
+  if ((!raw && fields.length !== 5) || fields.some(field => !/^\d+$/.test(field))) return null;
+  const quadrants = fields.map(Number);
+  const time = raw ? Math.floor(performance.now()) >>> 0 : quadrants.shift();
+  if (time > 0xffffffff || quadrants.some(value => value > 4095)) return null;
+  return { time, quadrants };
+}
+
+const SERIAL_CONTEXT_HELP = "Open the game directly in desktop Chrome to connect the USB Feather.";
+
+export function serialAccessProblem() {
+  if (!navigator.serial || document.featurePolicy?.allowsFeature("serial") === false) return SERIAL_CONTEXT_HELP;
+  return "";
+}
+
 export class FeatherPort {
   constructor(parseSample) {
     this.parseSample = parseSample;
@@ -9,10 +30,22 @@ export class FeatherPort {
   closing = false;
 
   async connect(onSample, onClose) {
-    if (!navigator.serial) throw new Error("Open this page in desktop Chrome to use the Feather.");
+    const problem = serialAccessProblem();
+    if (problem) throw new Error(problem);
     if (this.task || this.port) return;
-    const port = await navigator.serial.requestPort();
-    await port.open({ baudRate: 115200, bufferSize: 4096 });
+
+    let port;
+    try {
+      port = await navigator.serial.requestPort();
+    } catch (error) {
+      if (error.name === "SecurityError") throw new Error(SERIAL_CONTEXT_HELP);
+      throw error;
+    }
+    try {
+      await port.open({ baudRate: 115200, bufferSize: 4096 });
+    } catch {
+      throw new Error("Couldn’t open the USB port. Close the Arduino Serial Monitor or any other tab using the Feather, then reconnect.");
+    }
     this.port = port;
     try {
       this.reader = port.readable.getReader();

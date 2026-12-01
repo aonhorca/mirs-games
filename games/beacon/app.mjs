@@ -1,6 +1,6 @@
-import { FeatherPort } from "../../shared/feather-port.mjs";
+import { FeatherPort, parseFsrSample } from "../../shared/feather-port.mjs";
 import { CENTER, clamp, DIRECTIONS, DIRECTION_NAMES, logAsCsv, Night, ROUND_SECONDS, STORM_HOLD, withinRange } from "./game.mjs";
-import { Calibration, lean, parseSample, POSES, seated, SeatSignal } from "./seat.mjs";
+import { Calibration, lean, POSES, seated, SeatSignal } from "./seat.mjs";
 import { LighthouseScene } from "./scene.mjs";
 
 const ids = [
@@ -23,7 +23,7 @@ const keys = new Set();
 const scene = new LighthouseScene(ui.ocean);
 const pauseControl = ui["pause-icon"].closest("button");
 const restartControl = ui.playfield.querySelector('[data-action="restart"]');
-const feather = new FeatherPort(parseSample);
+const feather = new FeatherPort(parseFsrSample);
 const signal = new SeatSignal();
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 

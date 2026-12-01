@@ -26,6 +26,8 @@ Use desktop Chrome over localhost or HTTPS. Use one Adafruit ESP32 Feather V2 fo
 3. Choose the transport for each role, then connect each selected Feather. In calibration, sit upright for three seconds and hold each comfortable lean for two seconds. For the grip, capture a relaxed hand and two comfortable squeezes with a five-second rest between squeezes. The last step is holding the knot around 30% for three seconds.
 4. The game pauses if the seat load falls below half its calibration baseline or a selected module stops reporting for over 500 ms. It resumes after a second of healthy readings. Use the reconnect button if a Feather disconnects.
 
+USB also accepts four untimestamped ADC readings from the module selected for that role. The game timestamps them on receipt. Bluetooth continues to use the module tag.
+
 Verify seat and grip readings, Bluetooth pairing, and end-to-end latency on the assembled modules before recording team sessions.
 
 ## Results

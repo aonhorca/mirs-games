@@ -14,15 +14,6 @@ export const POSES = [
   { title: "Lean right", direction: "right", axis: "x", sign: 1, duration: 2000 },
 ];
 
-export function parseSample(line) {
-  const fields = line.trim().split(",").map(field => field.trim());
-  if (fields[0] === "seat") fields.shift();
-  if (fields.length !== 5 || fields.some(field => !/^\d+$/.test(field))) return null;
-  const [time, ...quadrants] = fields.map(Number);
-  if (time > 0xffffffff || quadrants.some(value => value > 4095)) return null;
-  return { time, quadrants };
-}
-
 function pressure([fl, fr, bl, br]) {
   const load = fl + fr + bl + br;
   return { x: load ? (fr + br - fl - bl) / load : 0, y: load ? (fl + fr - bl - br) / load : 0, load };

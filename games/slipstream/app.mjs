@@ -1,6 +1,6 @@
 import { Voyage, VOYAGE_SECONDS, DOCK_SECONDS, clamp, logAsCsv } from "./game.mjs";
-import { parseSample, SeatSignal, PoseCapture, makeCalibration, seatLean, seatPosition, seated, smoothSeatPosition } from "./input.mjs";
-import { FeatherPort } from "../../shared/feather-port.mjs";
+import { SeatSignal, PoseCapture, makeCalibration, seatLean, seatPosition, seated, smoothSeatPosition } from "./input.mjs";
+import { FeatherPort, parseFsrSample, serialAccessProblem } from "../../shared/feather-port.mjs";
 import { Ocean } from "./ocean.mjs";
 
 const byId = id => document.getElementById(id);
@@ -16,15 +16,16 @@ const ui = Object.fromEntries([
   "sound-button", "sound-icon", "log-button", "brand-home", "break-note", "disconnect-button"
 ].map(id => [id.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase()), byId(id)]));
 
+const quadrants = ["FL", "FR", "BL", "BR"];
 const ocean = new Ocean(ui.ocean);
 const pauseControl = ui.pauseIcon.closest("button");
 const restartControl = ui.playfield.querySelector('[data-action="restart"]');
 const signal = new SeatSignal();
-const feather = new FeatherPort(parseSample);
+const feather = new FeatherPort(parseFsrSample);
 const keys = new Set();
 const touches = new Map();
 const poses = [
-  { title: "Sit upright", copy: "Sit still in your usual upright position.", seconds: 3 },
+  { title: "Sit upright", copy: "Sit still with your normal weight on the seat.", seconds: 3 },
   { title: "Lean left", copy: "Shift as far left as feels comfortable, then hold there.", seconds: 2 },
   { title: "Lean right", copy: "Shift as far right as feels comfortable, then hold there.", seconds: 2 }
 ];
@@ -109,19 +110,21 @@ function updateStart() {
 
 function selectMode() {
   mode = ui.setupForm.elements.mode.value;
-  connectionMessage = mode === "seat" && !navigator.serial
-    ? "Use desktop Chrome for the Feather’s USB connection."
-    : "";
+  connectionMessage = mode === "seat" ? serialAccessProblem() : "";
   updateStart();
 }
 
-async function connectFeather() {
+async function connectFeather(reconnect = false) {
   if (connecting) return false;
   connecting = true;
   connectionMessage = "";
   displayKey = "";
   updateStart();
   try {
+    if (reconnect && feather.port) {
+      await feather.disconnect();
+      signal.reset();
+    }
     await feather.connect(
       sample => onSeatSignal(signal.ingest(sample)),
       () => {
@@ -133,9 +136,9 @@ async function connectFeather() {
     );
     return Boolean(feather.port);
   } catch (error) {
-    if (!navigator.serial) connectionMessage = error.message;
-    else if (error.name === "NotFoundError") connectionMessage = "No port selected. Plug in your Feather and try again.";
-    else connectionMessage = "Couldn’t open the port. Close the Arduino Serial Monitor and try again.";
+    connectionMessage = error.name === "NotFoundError"
+      ? "No port selected. Connect the Feather with a USB data cable and select its serial port."
+      : error.message;
     return false;
   } finally {
     connecting = false;
@@ -389,7 +392,7 @@ function renderInterface(now) {
   const restoreWait = mode === "seat" ? 1000 : 0;
   const resumeAfter = pause?.goodSince == null ? -1 : now - pause.goodSince - restoreWait;
   const resumeCount = resumeAfter < 0 ? 0 : Math.max(1, 3 - Math.floor(resumeAfter / 1000));
-  const key = [phase, poseIndex, Boolean(capture), calibrationError, noSignal, countdown, pause?.manual, resumeCount, connecting, Boolean(feather.port), connectionMessage].join("|");
+  const key = [phase, poseIndex, Boolean(capture), capture?.message, calibrationError, noSignal, countdown, pause?.manual, resumeCount, connecting, Boolean(feather.port), connectionMessage].join("|");
   if (key !== displayKey) {
     displayKey = key;
     ui.pauseIcon.setAttribute("href", phase === "paused" ? "../../shared/assets/icons.svg#i-play" : "../../shared/assets/icons.svg#i-pause");
@@ -397,10 +400,11 @@ function renderInterface(now) {
       const pose = poses[poseIndex];
       const active = capture ? '<progress id="pose-progress" max="1" value="0" aria-label="Hold progress"></progress>' : "";
       const action = noSignal
-        ? feather.port ? "" : button(connecting ? "Connecting…" : "Reconnect Feather", "reconnect", "primary", "usb")
+        ? button(connecting ? "Connecting…" : "Reconnect Feather", "reconnect", "primary", "usb")
         : capture ? "" : button("Start " + pose.seconds + "-second hold", "capture", "primary");
-      const copy = noSignal ? "Waiting for valid readings from the Feather."
-        : calibrationError || pose.copy + (capture ? " Keep holding." : "");
+      const copy = noSignal
+        ? feather.port ? "USB port open. Waiting for four seat readings at 115200 baud." : "Connect the four-sensor seat Feather."
+        : calibrationError || capture?.message || pose.copy + (capture ? " Keep holding." : "");
       overlay(captain + '<div class="eyebrow">Calibrate the seat · ' + (poseIndex + 1) + '/3</div><h2>' + pose.title +
         '</h2><p>' + copy + "</p>" + active + '<div class="stage-actions">' + action + "</div>");
       statusPanel("Feather seat", "Seat calibration", "Choose a comfortable range. Start each timed hold when you are in position.",
@@ -424,7 +428,7 @@ function renderInterface(now) {
     } else if (phase === "paused") {
       const title = pause.manual ? "Voyage paused" : resumeCount ? "Back aboard" : noSignal ? "Feather signal lost" : "Return to the seat";
       const text = pause.manual ? "Continue when you’re ready." : resumeCount ? "Hold steady while we get underway." :
-        noSignal ? "Check the USB connection and sensor stream." : "Put weight back on either sensor to start the countdown.";
+        noSignal ? "Check the USB connection and sensor stream." : "Settle back onto the seat to start the countdown.";
       const actions = [
         pause.manual ? button("Resume", "pause", "primary", "play") : "",
         !feather.port && noSignal ? button(connecting ? "Connecting…" : "Reconnect Feather", "reconnect", "secondary", "usb") : "",
@@ -468,9 +472,13 @@ function renderInterface(now) {
   const poseProgress = byId("pose-progress");
   if (poseProgress) poseProgress.value = capture?.progress ?? 0;
   const signalStatus = byId("signal-status");
-  if (signalStatus) setText(signalStatus, sample
-    ? "A2 / left " + Math.round(sample.left) + " · A3 / right " + Math.round(sample.right)
-    : (connectionMessage || "USB serial · 115200 baud"));
+  if (signalStatus && sample) {
+    const readings = quadrants.map((name, index) => name + " " + sample.quadrants[index]);
+    const saturated = quadrants.filter((name, index) => sample.quadrants[index] === 4095);
+    setText(signalStatus, readings.join(" · ") + (saturated.length ? " · " + saturated.join(", ") + " at the sensor limit." : ""));
+  } else if (signalStatus) {
+    setText(signalStatus, connectionMessage || (feather.port ? "USB connected · Waiting for four channels" : "USB serial · 115200 baud"));
+  }
   const sessionTime = byId("session-time");
   if (sessionTime) {
     const remaining = Math.max(0, Math.ceil(VOYAGE_SECONDS - voyage.elapsed));
@@ -621,9 +629,9 @@ document.addEventListener("click", event => {
   else if (action === "restart") restart();
   else if (action === "pause") pauseToggle();
   else if (action === "json" || action === "csv") download(action);
-  else if (action === "reconnect") connectFeather();
+  else if (action === "reconnect") connectFeather(true);
   else if (action === "capture" && phase === "calibrate" && signal.fresh()) {
-    capture = new PoseCapture(poses[poseIndex].seconds * 1000);
+    capture = new PoseCapture(poses[poseIndex].seconds * 1000, poseResults[0], poseResults[1]);
     calibrationError = "";
     displayKey = "";
   } else if (action === "reset-poses") {

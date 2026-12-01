@@ -5,23 +5,12 @@ const SIGNAL_TIMEOUT_MS = 450;
 const MIN_LOAD = 30;
 const MIN_SENSOR_LOAD = 15;
 const SEATED_LOAD_FRACTION = 0.05;
-const MIN_REACH = 0.018;
+const MIN_REACH = 0.008;
 const CENTRE_STEERING_GAIN = 0.75;
 const STEERING_DEADBAND = 0.006;
 const FAST_STEERING_DISTANCE = 0.14;
 const FINE_STEERING_SECONDS = 0.10;
 const FAST_STEERING_SECONDS = 0.03;
-
-export function parseSample(line) {
-  const values = line.trim().split(",").map(value => value.trim());
-  if (![2, 3, 5].includes(values.length) || values.some(value => !/^\d+$/.test(value))) return null;
-  const numbers = values.map(Number);
-  const time = values.length === 2 ? null : numbers.shift();
-  const [fl, fr, bl = 0, br = 0] = numbers;
-  if (time !== null && (!Number.isSafeInteger(time) || time > 0xffffffff)) return null;
-  if ([fl, fr, bl, br].some(value => value > 4095)) return null;
-  return { time, left: fl + bl, right: fr + br };
-}
 
 export class SeatSignal {
   reset() {
@@ -29,24 +18,23 @@ export class SeatSignal {
     this.channels = null;
   }
 
-  ingest(sample, receivedAt = performance.now()) {
+  ingest({ time, quadrants }, receivedAt = performance.now()) {
+    const [fl, fr, bl, br] = quadrants;
+    const rawLeft = fl + bl;
+    const rawRight = fr + br;
     const previous = this.channels;
     const receiveStep = previous ? receivedAt - previous.receivedAt : 0;
-    const step = previous && previous.time !== null && sample.time !== null
-      ? sample.time - previous.time
-      : receiveStep;
-    const alpha = step >= 0 && step <= 250 && receiveStep <= SIGNAL_TIMEOUT_MS
+    const step = previous ? (time - previous.time) >>> 0 : 0;
+    const alpha = step <= 250 && receiveStep <= SIGNAL_TIMEOUT_MS
       ? 1 - Math.exp(-Math.max(step, .5) / FILTER_MS)
       : 1;
-    const left = previous ? previous.left + (sample.left - previous.left) * alpha : sample.left;
-    const right = previous ? previous.right + (sample.right - previous.right) * alpha : sample.right;
-    this.channels = { left, right, time: sample.time, receivedAt };
+    const left = previous ? previous.left + (rawLeft - previous.left) * alpha : rawLeft;
+    const right = previous ? previous.right + (rawRight - previous.right) * alpha : rawRight;
+    this.channels = { left, right, time, receivedAt };
     const load = left + right;
     this.latest = {
-      receivedAt, left, right, load,
-      rawLeft: sample.left,
-      rawRight: sample.right,
-      rawLoad: sample.left + sample.right,
+      receivedAt, left, right, load, quadrants, rawLeft, rawRight,
+      rawLoad: rawLeft + rawRight,
       cop: load > 0 ? (right - left) / load : 0
     };
     return this.latest;
@@ -65,10 +53,12 @@ export function seated(sample, calibration) {
   return sample.rawLeft >= leftThreshold || sample.rawRight >= rightThreshold;
 }
 
+const minimumReach = neutral => Math.max(MIN_REACH, 3 * (neutral.spread ?? 0));
+
 export function makeCalibration(neutral, left, right) {
   const a = left.cop - neutral.cop;
   const b = right.cop - neutral.cop;
-  if (Math.abs(a) < MIN_REACH || Math.abs(b) < MIN_REACH || Math.sign(a) === Math.sign(b)) return null;
+  if (Math.min(Math.abs(a), Math.abs(b)) < minimumReach(neutral) || Math.sign(a) === Math.sign(b)) return null;
   return {
     neutral_x: neutral.cop, neutral_y: null,
     reach_left: Math.abs(a), reach_right: Math.abs(b),
@@ -101,8 +91,10 @@ export function smoothSeatPosition(current, target, dt) {
 }
 
 export class PoseCapture {
-  constructor(duration) {
+  constructor(duration, neutral, otherSide) {
     this.duration = duration;
+    this.neutral = neutral;
+    this.otherSide = otherSide;
     this.reset();
   }
 
@@ -110,24 +102,43 @@ export class PoseCapture {
     this.firstAt = null;
     this.lastAt = null;
     this.progress = 0;
+    this.direction = 0;
+    this.message = "";
     this.samples = [];
   }
 
   add(sample) {
+    const offset = this.neutral ? sample.cop - this.neutral.cop : 0;
+    const direction = Math.sign(offset);
+    const expected = this.otherSide ? -Math.sign(this.otherSide.cop - this.neutral.cop) : this.direction;
+    let message = "";
     if (sample.load < MIN_LOAD || sample.rawLoad < MIN_LOAD) {
+      message = "Sit on the seat so the sensors can register your weight.";
+    } else if (this.neutral && Math.abs(offset) < minimumReach(this.neutral)) {
+      message = "Shift a little further to this side until the hold timer starts.";
+    } else if (expected && direction !== expected) {
+      message = this.otherSide ? "Shift to the other side of your upright position." : "Keep your weight on the same side for the hold.";
+    }
+    if (message) {
       this.reset();
+      this.message = message;
       return null;
     }
     if (this.lastAt !== null && sample.receivedAt - this.lastAt > 250) this.reset();
+    this.message = "";
+    this.direction = direction;
     this.firstAt ??= sample.receivedAt;
     this.lastAt = sample.receivedAt;
     const elapsed = this.lastAt - this.firstAt;
     this.progress = clamp(elapsed / this.duration, 0, 1);
     if (elapsed >= 200) this.samples.push(sample);
     if (this.progress < 1 || this.samples.length < 5) return null;
+    const count = this.samples.length;
+    const cop = this.samples.reduce((sum, point) => sum + point.cop, 0) / count;
     return {
-      cop: this.samples.reduce((sum, point) => sum + point.cop, 0) / this.samples.length,
-      load: this.samples.reduce((sum, point) => sum + point.load, 0) / this.samples.length
+      cop,
+      spread: Math.sqrt(this.samples.reduce((sum, point) => sum + (point.cop - cop) ** 2, 0) / count),
+      load: this.samples.reduce((sum, point) => sum + point.load, 0) / count,
     };
   }
 }
