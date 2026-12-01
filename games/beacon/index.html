@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="../../shared/styles.css">
   <link rel="stylesheet" href="beacon.css">
   <script type="module" src="app.mjs"></script>
+  <script type="module" src="../../shared/fullscreen.mjs"></script>
 </head>
 <body>
   <div class="shell">
@@ -42,7 +43,8 @@
             <div class="hud-counter"><small>Level</small><strong id="level">0</strong></div>
             <div class="hud-counter distance-counter"><small id="time-label">Time left</small><strong id="time">3:00</strong></div>
             <div class="hud-tools">
-              <button type="button" data-action="home" aria-label="Back to Beacon setup" title="Back to setup (Esc)"><svg aria-hidden="true"><use href="../../shared/assets/icons.svg#i-home"/></svg><kbd>Esc</kbd></button>
+              <button class="fullscreen-button" type="button" aria-label="Full screen" title="Full screen"><svg aria-hidden="true"><use href="../../shared/assets/icons.svg#i-fullscreen"/></svg></button>
+              <button type="button" data-action="home" aria-label="Back to Beacon setup" title="Back to setup"><svg aria-hidden="true"><use href="../../shared/assets/icons.svg#i-home"/></svg><kbd>Esc</kbd></button>
               <button type="button" data-action="restart" aria-label="Restart night" title="Restart night (R)"><svg aria-hidden="true"><use href="../../shared/assets/icons.svg#i-restart"/></svg><kbd>R</kbd></button>
               <button type="button" data-action="pause" aria-label="Pause or resume" title="Pause or resume (Space)"><svg aria-hidden="true"><use id="pause-icon" href="../../shared/assets/icons.svg#i-pause"/></svg><kbd>Space</kbd></button>
             </div>

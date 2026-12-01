@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Slipstream and Beacon, the games for the MIRS seat module.">
+  <meta name="description" content="Slipstream, Beacon, Quayside and Haul for the MIRS seat and grip modules.">
   <title>MIRS Games</title>
   <link rel="icon" href="shared/assets/compass.svg" type="image/svg+xml">
   <link rel="stylesheet" href="shared/styles.css">
@@ -14,13 +14,13 @@
     <header class="masthead">
       <div class="brand">
         <span class="brand-icon"><svg aria-hidden="true"><use href="shared/assets/icons.svg#i-compass"/></svg></span>
-        <span><strong>MIRS</strong> Games<small>Seat module</small></span>
+        <span><strong>MIRS</strong> Games<small>Seat + grip modules</small></span>
       </div>
     </header>
     <main class="arcade">
       <div class="arcade-heading">
         <h1>MIRS Games</h1>
-        <p>Choose a game. Both work with a keyboard or a Feather seat.</p>
+        <p>Play with a keyboard or connect your Feather modules.</p>
       </div>
       <div class="game-list">
         <a class="game-card arcade-link" href="games/slipstream/">
@@ -37,14 +37,36 @@
             <span class="primary"><svg aria-hidden="true"><use href="shared/assets/icons.svg#i-play"/></svg> Play</span>
           </div>
         </a>
+        <a class="game-card arcade-link" href="games/quayside/">
+          <div class="game-poster quayside-poster" aria-hidden="true"><canvas id="quayside-preview"></canvas></div>
+          <div class="game-caption">
+            <div><h2>Quayside</h2><p>Work the harbour crane to unload the tug.</p></div>
+            <span class="primary"><svg aria-hidden="true"><use href="shared/assets/icons.svg#i-play"/></svg> Play</span>
+          </div>
+        </a>
+        <a class="game-card arcade-link" href="games/haul/">
+          <div class="game-poster haul-poster" aria-hidden="true"><canvas id="haul-preview"></canvas></div>
+          <div class="game-caption">
+            <div><h2>Haul</h2><p>Follow the fish’s pull and land a catch through the harbour ice.</p></div>
+            <span class="primary"><svg aria-hidden="true"><use href="shared/assets/icons.svg#i-play"/></svg> Play</span>
+          </div>
+        </a>
       </div>
     </main>
   </div>
   <script type="module">
     import { LighthouseScene } from "./games/beacon/scene.mjs";
+    import { HarbourScene } from "./games/quayside/scene.mjs";
+    import { IceScene } from "./games/haul/scene.mjs";
     const preview = document.getElementById("beacon-preview");
     const scene = new LighthouseScene(preview);
     new ResizeObserver(() => scene.paint({ cover: true })).observe(preview);
+    const quayPreview = document.getElementById("quayside-preview");
+    const harbour = new HarbourScene(quayPreview, "poster");
+    new ResizeObserver(() => harbour.paint()).observe(quayPreview);
+    const haulPreview = document.getElementById("haul-preview");
+    const ice = new IceScene(haulPreview);
+    new ResizeObserver(() => ice.paint({ poster: true })).observe(haulPreview);
   </script>
 </body>
 </html>

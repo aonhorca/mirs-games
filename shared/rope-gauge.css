@@ -1,0 +1,7 @@
+.pulley { position: relative; width: 25px; height: 82px; }
+.rope-wheel { position: absolute; z-index: 1; top: 0; left: 6px; width: 13px; height: 13px; border: 2px solid #203640; border-radius: 50%; background: #c0a378; box-shadow: inset 0 0 0 2px #ead3a1; }
+.rope { position: absolute; inset: 11px 10px 3px; border-radius: 4px; background: repeating-linear-gradient(38deg, #a68c61 0 2px, #d5b582 2px 4px); }
+.rope i { position: absolute; bottom: var(--band-low, 0%); left: -4px; right: -4px; height: var(--band-height, 0%); border: 1px solid #635341; border-radius: 3px; background: var(--band-color, #dfb783); }
+.rope b { position: absolute; z-index: 1; left: 50%; bottom: var(--force, 0%); width: 19px; height: 8px; transform: translate(-50%, 50%); border: 1px solid #203640; border-radius: 4px; background: #fff7e0; box-shadow: 0 1px 0 #203640; }
+.pulley[data-in-band="true"] b { background: #408073; }
+.pulley[data-over="true"] b { background: #ba4a3c; }

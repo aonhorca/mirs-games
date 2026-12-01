@@ -16,6 +16,7 @@ export const POSES = [
 
 export function parseSample(line) {
   const fields = line.trim().split(",").map(field => field.trim());
+  if (fields[0] === "seat") fields.shift();
   if (fields.length !== 5 || fields.some(field => !/^\d+$/.test(field))) return null;
   const [time, ...quadrants] = fields.map(Number);
   if (time > 0xffffffff || quadrants.some(value => value > 4095)) return null;

@@ -245,3 +245,22 @@ progress { width: 100%; height: 12px; accent-color: var(--red); }
   .header-button.help-compact { width: 34px; padding: 0; justify-content: center; }
   .help-compact span { display: none; }
 }
+
+html.game-fullscreen { overflow: hidden; }
+html.game-fullscreen .masthead,
+html.game-fullscreen .sidebar,
+html.game-fullscreen .footer { visibility: hidden; }
+html.game-fullscreen .deck > .viewport {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  aspect-ratio: auto;
+}
+.game-fullscreen .hud-tools [data-action="home"] kbd { display: none; }

@@ -9,6 +9,7 @@
   <link rel="icon" href="../../shared/assets/compass.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../../shared/styles.css">
   <script type="module" src="app.mjs"></script>
+  <script type="module" src="../../shared/fullscreen.mjs"></script>
 </head>
 <body>
 
@@ -44,7 +45,8 @@
             <div class="hud-counter"><small>Level</small><strong id="hud-level">0</strong></div>
             <div class="hud-counter distance-counter"><small>Distance north</small><strong id="hud-distance">0</strong></div>
             <div class="hud-tools">
-              <button type="button" data-action="home" aria-label="Return to harbour" title="Return to harbour (Esc)"><svg><use href="../../shared/assets/icons.svg#i-home"/></svg><kbd>Esc</kbd></button>
+              <button class="fullscreen-button" type="button" aria-label="Full screen" title="Full screen"><svg aria-hidden="true"><use href="../../shared/assets/icons.svg#i-fullscreen"/></svg></button>
+              <button type="button" data-action="home" aria-label="Return to harbour" title="Return to harbour"><svg><use href="../../shared/assets/icons.svg#i-home"/></svg><kbd>Esc</kbd></button>
               <button type="button" data-action="restart" aria-label="Restart voyage" title="Restart voyage (R)"><svg><use href="../../shared/assets/icons.svg#i-restart"/></svg><kbd>R</kbd></button>
               <button type="button" data-action="pause" aria-label="Pause or resume" title="Pause or resume (Space)"><svg><use id="pause-icon" href="../../shared/assets/icons.svg#i-pause"/></svg><kbd>Space</kbd></button>
             </div>
