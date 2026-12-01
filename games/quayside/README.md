@@ -12,18 +12,18 @@ Unload eight crates from the tugboat. Lean to steer the harbour crane, squeeze t
 
 ## Feather setup
 
-Use desktop Chrome over localhost or HTTPS. Use one Adafruit ESP32 Feather V2 for four seat FSRs and a second for four grip FSRs. Wire the voltage dividers so ADC readings rise under pressure.
+Use desktop Chrome over localhost or HTTPS. Use one Adafruit ESP32 Feather V2 for four seat FSRs and a second for four grip FSRs. Wire the voltage dividers so ADC readings rise under pressure. The four seat corners can be connected in any order.
 
 | Feather pin | Seat | Grip |
 | --- | --- | --- |
-| A2 | Front left | g1 |
-| A3 | Front right | g2 |
-| A4 | Back left | g3 |
-| A5 | Back right | g4 |
+| A2 | CH1 | g1 |
+| A3 | CH2 | g2 |
+| A4 | CH3 | g3 |
+| A5 | CH4 | g4 |
 
 1. Select **Adafruit Feather ESP32 V2** in Arduino IDE with Espressif's ESP32 Arduino core 4 or later. Flash [quayside_feather.ino](../../firmware/quayside_feather/quayside_feather.ino) with `QUAYSIDE_SEAT` set to `0` for the grip Feather and `1` for the seat Feather. You can use the existing [Beacon seat firmware](../../firmware/beacon_seat/beacon_seat.ino) with USB. Beacon also accepts the tagged Quayside seat stream over USB.
 2. The new sketch sends `module,t_ms,a,b,c,d` rows at about 50 Hz over the Nordic UART Service and USB serial at 115200 baud. The Bluetooth devices advertise as **Waypoint Seat** and **Waypoint Grip**. Close the Arduino Serial Monitor before connecting over USB.
-3. Choose the transport for each role, then connect each selected Feather. In calibration, sit upright for three seconds and hold each comfortable lean for two seconds. For the grip, capture a relaxed hand and two comfortable squeezes with a five-second rest between squeezes. The last step is holding the knot around 30% for three seconds.
+3. Choose the transport for each role, then connect each selected Feather. In calibration, sit upright for three seconds and hold each comfortable forward, back, left, and right lean for two seconds. Start each hold when in position. Quayside learns the corner assignments from these holds. For the grip, capture a relaxed hand and two comfortable squeezes with a five-second rest between squeezes. The last step is holding the knot around 30% for three seconds.
 4. The game pauses if the seat load falls below half its calibration baseline or a selected module stops reporting for over 500 ms. It resumes after a second of healthy readings. Use the reconnect button if a Feather disconnects.
 
 USB also accepts four untimestamped ADC readings from the module selected for that role. The game timestamps them on receipt. Bluetooth continues to use the module tag.

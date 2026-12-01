@@ -10,18 +10,18 @@ Choose **Keyboard**. Hold an arrow for a cardinal bearing or two arrows for a di
 
 ## Set up the Feather seat
 
-Use an Adafruit ESP32 Feather V2, with one force-sensitive resistor voltage divider per seat quadrant. The ADC value should rise under pressure.
+Use an Adafruit ESP32 Feather V2, with one force-sensitive resistor voltage divider per seat quadrant. The ADC value should rise under pressure. The four corners can be connected in any order.
 
-| Quadrant | Feather pin | GPIO |
+| Channel | Feather pin | GPIO |
 | --- | --- | --- |
-| Front left | A2 | 34 |
-| Front right | A3 | 39 |
-| Back left | A4 | 36 |
-| Back right | A5 | 4 |
+| CH1 | A2 | 34 |
+| CH2 | A3 | 39 |
+| CH3 | A4 | 36 |
+| CH4 | A5 | 4 |
 
 1. In Arduino IDE, select **Adafruit Feather ESP32 V2** and flash [beacon_seat.ino](../../firmware/beacon_seat/beacon_seat.ino).
-2. Check that the sketch streams `t_ms,fl,fr,bl,br` at 115200 baud and about 50 Hz, and that all four readings respond to load in the correct quadrant. Close the Serial Monitor afterward. Beacon also accepts four untimestamped ADC readings in the same quadrant order and timestamps them on receipt.
-3. In desktop Chrome choose **Feather seat** and **Connect Feather**, select the USB port, and follow the gull’s prompts. Sit upright for three seconds, then hold a comfortable forward, back, left and right lean for two seconds each. Each capture waits until the pose is steady. Return upright to begin.
+2. Check that the sketch streams `t_ms,ch1,ch2,ch3,ch4` at 115200 baud and about 50 Hz, and that all four readings respond to load. Close the Serial Monitor afterward. Beacon also accepts four untimestamped ADC readings in the same channel order and timestamps them on receipt.
+3. In desktop Chrome choose **Feather seat** and **Connect Feather**, select the USB port, and follow the gull’s prompts. Sit upright for three seconds, then hold a comfortable forward, back, left and right lean for two seconds each. Start each capture once in position. The game learns and displays the four corner assignments from the holds. Return upright to begin.
 4. Play pauses when the total load drops below half of baseline or readings stop. One second back above the threshold resumes the watch. Use Space for a manual pause during calibration or play.
 
 Measure end-to-end response and verify calibration on the assembled seat before recording team sessions.

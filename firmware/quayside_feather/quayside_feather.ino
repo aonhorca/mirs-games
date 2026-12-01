@@ -8,7 +8,7 @@
 
 constexpr const char *moduleTag = QUAYSIDE_SEAT ? "seat" : "grip";
 constexpr const char *deviceName = QUAYSIDE_SEAT ? "Waypoint Seat" : "Waypoint Grip";
-constexpr int sensorPins[] = {A2, A3, A4, A5};  // Seat: FL, FR, BL, BR. Grip: g1 to g4.
+constexpr int sensorPins[] = {A2, A3, A4, A5};  // Channels 1–4. Seat orientation is learned in the game.
 constexpr unsigned long sampleIntervalMs = 20;
 
 BLEStream bluetooth;

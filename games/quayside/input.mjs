@@ -1,5 +1,6 @@
+import { SeatSignal } from "../../shared/seat-input.mjs";
 import { clamp, withinRange } from "../beacon/game.mjs";
-import { lean, SeatSignal, seated } from "../beacon/seat.mjs";
+import { lean, seated } from "../beacon/seat.mjs";
 import { FeatherPort, parseFsrSample } from "../../shared/feather-port.mjs";
 
 export const DROPOUT_MS = 500;
@@ -17,7 +18,7 @@ class GripSignal {
   reset() { this.latest = null; }
 
   ingest(frame, receivedAt) {
-    const raw = frame.quadrants.reduce((sum, reading) => sum + reading, 0);
+    const raw = frame.channels.reduce((sum, reading) => sum + reading, 0);
     const step = this.latest ? (frame.time - this.latest.time) >>> 0 : 0;
     const fresh = this.latest && receivedAt - this.latest.receivedAt <= DROPOUT_MS && step <= DROPOUT_MS;
     const sum = fresh ? raw + (this.latest.sum - raw) * Math.exp(-Math.max(1, step) / GRIP_FILTER_MS) : raw;

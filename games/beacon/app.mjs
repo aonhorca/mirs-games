@@ -1,6 +1,7 @@
+import { poseInstruction, SeatCalibration, seatLayoutLabel, seatSignalLabel, SeatSignal, SEAT_POSES } from "../../shared/seat-input.mjs";
 import { FeatherPort, parseFsrSample } from "../../shared/feather-port.mjs";
 import { CENTER, clamp, DIRECTIONS, DIRECTION_NAMES, logAsCsv, Night, ROUND_SECONDS, STORM_HOLD, withinRange } from "./game.mjs";
-import { Calibration, lean, POSES, seated, SeatSignal } from "./seat.mjs";
+import { lean, seated } from "./seat.mjs";
 import { LighthouseScene } from "./scene.mjs";
 
 const ids = [
@@ -120,7 +121,7 @@ async function connect() {
   try {
     await feather.connect(onSignal, () => {
       signal.reset();
-      if (screen === "calibration") capture.resetCapture();
+      if (screen === "calibration") capture.cancel();
       connection = "The Feather disconnected. Reconnect over USB to continue.";
       setupChanged();
     });
@@ -156,7 +157,7 @@ function restart() {
   beam = steadyBeam = CENTER;
   wobble = 0;
   if (input === "feather") {
-    capture = new Calibration();
+    capture = new SeatCalibration();
     show("calibration");
   } else beginNight(null);
 }
@@ -198,7 +199,7 @@ function togglePause(force = false) {
   if (screen !== "night" && screen !== "calibration") return;
   manualPause = force || !manualPause;
   clearAim();
-  if (screen === "calibration") capture.resetCapture();
+  if (screen === "calibration") capture.cancel();
 }
 
 function keyboardAim() {
@@ -301,7 +302,7 @@ function render(sample) {
   text("connection-note", connection);
   ui.archive.hidden = screen !== "chart" || history.length < 2;
 
-  const key = [screen, status, manualPause, seatHold, capture?.index, Boolean(sample), Boolean(feather.port),
+  const key = [screen, status, manualPause, seatHold, capture?.index, capture?.capturing, capture?.warning, Boolean(sample), Boolean(feather.port),
     chart?.started_at, breakDue].join("|");
   if (key !== displayKey) {
     displayKey = key;
@@ -316,17 +317,18 @@ function render(sample) {
       panel(captain + "<h2>Waiting for the seat</h2><p>Connect the Feather to begin calibration.</p>");
     } else if (calibration) {
       const pose = capture.pose;
-      const neutral = pose.direction === "neutral";
-      const copy = neutral ? "Sit still in your usual upright position." : "Lean as far as is comfortable, then hold still.";
-      const step = "Position " + (capture.index + 1) + " of " + POSES.length;
+      const copy = capture.warning || poseInstruction(pose);
+      const step = "Position " + (capture.index + 1) + " of " + SEAT_POSES.length;
       sessionInfo("Seat calibration", pose.title, copy);
       panel(captain + '<div class="eyebrow">Seat calibration</div><h2>' + pose.title + '</h2><p>' + copy
         + '</p><div class="calibration-step">' + step + " · Hold " + pose.duration / 1000 + ' seconds</div>'
         + '<progress id="pose-progress" max="1" value="0" aria-label="Calibration progress"></progress>'
-        + '<div class="signal-note" id="signal-label"></div>');
+        + '<div class="signal-note" id="signal-label"></div>'
+        + (capture.capturing ? "" : '<div class="stage-actions">' + button("Begin hold", "seat-capture", "primary") + "</div>"));
     } else if (activeNight && status === "ready") {
       const copy = input === "feather" ? "Return to your calibrated centre." : "Release the controls to centre the beam.";
-      sessionInfo(modeName(mode), "Ready to light the lamp", copy);
+      const layout = night.calibration?.seat_channels;
+      sessionInfo(modeName(mode), "Ready to light the lamp", layout ? copy + " " + seatLayoutLabel(layout) : copy);
       panel(captain + "<h2>" + (input === "feather" ? "Sit upright to light the lamp" : "Centre the beam to begin")
         + "</h2><p>" + copy + "</p>", "ready-panel", true);
     } else if (activeNight) {
@@ -346,7 +348,7 @@ function render(sample) {
     const progress = document.getElementById("pose-progress");
     progress.value = capture.progress;
     const label = document.getElementById("signal-label");
-    const readout = signalLabel(sample);
+    const readout = seatSignalLabel(sample);
     if (label.textContent !== readout) label.textContent = readout;
   }
   if (!activeNight) return;
@@ -378,7 +380,7 @@ function frame(now) {
   const dt = clamp((now - previous) / 1000, 0, .05);
   previous = now;
   const sample = signal.fresh(now);
-  if (screen === "calibration" && !sample && capture.progress) capture.resetCapture();
+  if (screen === "calibration" && !sample && capture.capturing) capture.cancel();
   if (screen === "night") updateNight(dt, sample, now);
   const paused = manualPause || seatHold;
   if (!paused && !reducedMotion.matches) sceneTime = now;
@@ -547,6 +549,9 @@ for (const control of ui["help-dialog"].querySelectorAll("button")) {
 
 const actions = {
   home, restart, pause: () => togglePause(), connect,
+  "seat-capture": () => {
+    if (screen === "calibration" && !manualPause && signal.fresh()) capture.begin();
+  },
   json: () => download("json"), csv: () => download("csv"),
   "last-chart": () => { chart = history[0]; show("chart"); },
   break: () => show("break"),

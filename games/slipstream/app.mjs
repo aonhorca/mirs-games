@@ -1,6 +1,7 @@
 import { Voyage, VOYAGE_SECONDS, DOCK_SECONDS, clamp, logAsCsv } from "./game.mjs";
-import { SeatSignal, PoseCapture, makeCalibration, seatLean, seatPosition, seated, smoothSeatPosition } from "./input.mjs";
+import { seatLean, seatPosition, seatPressure, seated, smoothSeatPosition } from "./input.mjs";
 import { FeatherPort, parseFsrSample, serialAccessProblem } from "../../shared/feather-port.mjs";
+import { poseInstruction, SeatCalibration, seatLayoutLabel, seatSignalLabel, SeatSignal, SEAT_POSES } from "../../shared/seat-input.mjs";
 import { Ocean } from "./ocean.mjs";
 
 const byId = id => document.getElementById(id);
@@ -16,20 +17,13 @@ const ui = Object.fromEntries([
   "sound-button", "sound-icon", "log-button", "brand-home", "break-note", "disconnect-button"
 ].map(id => [id.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase()), byId(id)]));
 
-const quadrants = ["FL", "FR", "BL", "BR"];
 const ocean = new Ocean(ui.ocean);
 const pauseControl = ui.pauseIcon.closest("button");
 const restartControl = ui.playfield.querySelector('[data-action="restart"]');
-const signal = new SeatSignal();
+const signal = new SeatSignal({ freshMs: 450, filterMs: 42, maxFilterStep: 250 });
 const feather = new FeatherPort(parseFsrSample);
 const keys = new Set();
 const touches = new Map();
-const poses = [
-  { title: "Sit upright", copy: "Sit still with your normal weight on the seat.", seconds: 3 },
-  { title: "Lean left", copy: "Shift as far left as feels comfortable, then hold there.", seconds: 2 },
-  { title: "Lean right", copy: "Shift as far right as feels comfortable, then hold there.", seconds: 2 }
-];
-
 function readLocal(key, fallback) {
   try {
     return JSON.parse(localStorage.getItem("slipstream:" + key)) ?? fallback;
@@ -53,10 +47,7 @@ let keyboardX = 0.5;
 let seatX = 0.5;
 let voyage = null;
 let calibration = null;
-let poseIndex = 0;
-let poseResults = [];
-let capture = null;
-let calibrationError = "";
+let capture;
 let readySince = null;
 let pause = null;
 let chart = null;
@@ -185,10 +176,7 @@ function startSession() {
 }
 
 function resetPoses() {
-  poseIndex = 0;
-  poseResults = [];
-  capture = null;
-  calibrationError = "";
+  capture = new SeatCalibration();
 }
 
 function enterReady() {
@@ -197,23 +185,11 @@ function enterReady() {
 }
 
 function onSeatSignal(sample) {
-  if (phase !== "calibrate" || !capture) return;
+  if (phase !== "calibrate") return;
   const result = capture.add(sample);
-  if (!result) return;
-  capture = null;
-  poseResults.push(result);
-  if (poseIndex < poses.length - 1) {
-    poseIndex++;
-    displayKey = "";
-    return;
-  }
-
-  calibration = makeCalibration(...poseResults);
-  if (calibration) enterReady();
-  else {
-    resetPoses();
-    calibrationError = "Use a distinct lean on each side of your upright position. Try the three holds again.";
-    displayKey = "";
+  if (result) {
+    calibration = result;
+    enterReady();
   }
 }
 
@@ -286,7 +262,7 @@ function position(now, dt = 0) {
 function pauseGame(manual = true) {
   if (!["sailing", "docking", "ready", "calibrate"].includes(phase)) return;
   pause = { previous: phase, manual, goodSince: null };
-  if (capture) capture.reset();
+  capture?.cancel();
   voyage?.resetDockHold();
   keys.clear();
   touches.clear();
@@ -302,7 +278,6 @@ function pauseToggle() {
       return;
     }
     if (pause.previous === "calibrate") {
-      capture = null;
       setPhase("calibrate");
     } else if (pause.previous === "ready") enterReady();
     else {
@@ -321,7 +296,7 @@ function frame(now) {
   let displayX = voyage?.x ?? .5;
 
   if (phase === "calibrate") {
-    if (capture && !sample && capture.progress) capture.reset();
+    if (!sample && capture.capturing) capture.cancel();
   } else if (phase === "ready") {
     displayX = position(now, dt);
     const ready = mode === "keyboard" || (hasSeat && Math.abs(seatLean(sample, calibration)) < .15);
@@ -332,7 +307,7 @@ function frame(now) {
     if (!hasSeat) pauseGame(false);
     else {
       displayX = position(now, dt);
-      voyage.tick(dt, displayX, mode === "seat" ? sample.cop : 2 * displayX - 1);
+      voyage.tick(dt, displayX, mode === "seat" ? seatPressure(sample, calibration) : 2 * displayX - 1);
       if (voyage.status === "ended") finishVoyage();
       else if (phase !== voyage.status) setPhase(voyage.status);
       if (voyage.inWake && !wasInWake && now - lastWakeSound > 1350) {
@@ -392,31 +367,32 @@ function renderInterface(now) {
   const restoreWait = mode === "seat" ? 1000 : 0;
   const resumeAfter = pause?.goodSince == null ? -1 : now - pause.goodSince - restoreWait;
   const resumeCount = resumeAfter < 0 ? 0 : Math.max(1, 3 - Math.floor(resumeAfter / 1000));
-  const key = [phase, poseIndex, Boolean(capture), capture?.message, calibrationError, noSignal, countdown, pause?.manual, resumeCount, connecting, Boolean(feather.port), connectionMessage].join("|");
+  const key = [phase, capture?.index, capture?.capturing, capture?.warning, noSignal, countdown, pause?.manual, resumeCount, connecting, Boolean(feather.port), connectionMessage].join("|");
   if (key !== displayKey) {
     displayKey = key;
     ui.pauseIcon.setAttribute("href", phase === "paused" ? "../../shared/assets/icons.svg#i-play" : "../../shared/assets/icons.svg#i-pause");
     if (phase === "calibrate") {
-      const pose = poses[poseIndex];
-      const active = capture ? '<progress id="pose-progress" max="1" value="0" aria-label="Hold progress"></progress>' : "";
+      const pose = capture.pose;
+      const active = capture.capturing ? '<progress id="pose-progress" max="1" value="0" aria-label="Hold progress"></progress>' : "";
       const action = noSignal
         ? button(connecting ? "Connecting…" : "Reconnect Feather", "reconnect", "primary", "usb")
-        : capture ? "" : button("Start " + pose.seconds + "-second hold", "capture", "primary");
+        : capture.capturing ? "" : button("Start " + pose.duration / 1000 + "-second hold", "capture", "primary");
       const copy = noSignal
         ? feather.port ? "USB port open. Waiting for four seat readings at 115200 baud." : "Connect the four-sensor seat Feather."
-        : calibrationError || capture?.message || pose.copy + (capture ? " Keep holding." : "");
-      overlay(captain + '<div class="eyebrow">Calibrate the seat · ' + (poseIndex + 1) + '/3</div><h2>' + pose.title +
+        : capture.warning || poseInstruction(pose);
+      overlay(captain + '<div class="eyebrow">Calibrate the seat · ' + (capture.index + 1) + "/" + SEAT_POSES.length + '</div><h2>' + pose.title +
         '</h2><p>' + copy + "</p>" + active + '<div class="stage-actions">' + action + "</div>");
-      statusPanel("Feather seat", "Seat calibration", "Choose a comfortable range. Start each timed hold when you are in position.",
+      statusPanel("Feather seat", "Seat calibration", "Use the holds to teach the game which direction you’re leaning. Start each hold when you’re in position.",
         '<div class="session-info"><div><div class="field-label">Signal</div><div id="signal-status" class="session-note"></div></div>' +
-        (capture ? button("Reset calibration", "reset-poses") : "") + "</div>");
+        (capture.capturing || capture.index ? button("Reset calibration", "reset-poses") : "") + "</div>");
     } else if (phase === "ready") {
       overlay(captain + '<div class="eyebrow">Ready to depart</div><h2>' + (countdown ? "Set sail!" : "Sit upright to set sail") +
         '</h2>' + (countdown ? '<div class="stage-timer" aria-label="' + countdown + '">' + countdown + "</div>" : '<p>' +
           (noSignal ? "Waiting for the Feather." : "Return to your neutral position to start the countdown.") + "</p>") +
         (!feather.port && noSignal ? '<div class="stage-actions">' + button("Reconnect Feather", "reconnect", "primary", "usb") + "</div>" : ""), { kind: "countdown-panel" });
       statusPanel("Ready to depart", mode === "seat" ? "Feather seat" : "Keyboard", mode === "seat"
-        ? "Stay upright through the three-second countdown." : "Use the arrow keys or the steer buttons once the voyage begins.", progressMeter());
+        ? "Stay upright through the three-second countdown." : "Use the arrow keys or the steer buttons once the voyage begins.",
+        progressMeter() + (calibration ? '<p class="session-note">' + seatLayoutLabel(calibration.seat_channels) + "</p>" : ""));
     } else if (phase === "sailing" || phase === "docking") {
       const dock = phase === "docking";
       overlay(dock ? captain + '<div class="eyebrow">Lighthouse stop</div><h2>Time to moor</h2><p>Hold inside the ring.</p><progress id="dock-progress" max="' +
@@ -472,13 +448,8 @@ function renderInterface(now) {
   const poseProgress = byId("pose-progress");
   if (poseProgress) poseProgress.value = capture?.progress ?? 0;
   const signalStatus = byId("signal-status");
-  if (signalStatus && sample) {
-    const readings = quadrants.map((name, index) => name + " " + sample.quadrants[index]);
-    const saturated = quadrants.filter((name, index) => sample.quadrants[index] === 4095);
-    setText(signalStatus, readings.join(" · ") + (saturated.length ? " · " + saturated.join(", ") + " at the sensor limit." : ""));
-  } else if (signalStatus) {
-    setText(signalStatus, connectionMessage || (feather.port ? "USB connected · Waiting for four channels" : "USB serial · 115200 baud"));
-  }
+  if (signalStatus) setText(signalStatus, sample ? seatSignalLabel(sample)
+    : connectionMessage || (feather.port ? "USB connected · Waiting for four channels" : "USB serial · 115200 baud"));
   const sessionTime = byId("session-time");
   if (sessionTime) {
     const remaining = Math.max(0, Math.ceil(VOYAGE_SECONDS - voyage.elapsed));
@@ -631,8 +602,7 @@ document.addEventListener("click", event => {
   else if (action === "json" || action === "csv") download(action);
   else if (action === "reconnect") connectFeather(true);
   else if (action === "capture" && phase === "calibrate" && signal.fresh()) {
-    capture = new PoseCapture(poses[poseIndex].seconds * 1000, poseResults[0], poseResults[1]);
-    calibrationError = "";
+    capture.begin();
     displayKey = "";
   } else if (action === "reset-poses") {
     resetPoses();

@@ -1,5 +1,5 @@
 import { CENTER, DIRECTION_NAMES, ROUND_SECONDS, clamp } from "../beacon/game.mjs";
-import { Calibration } from "../beacon/seat.mjs";
+import { poseInstruction, SeatCalibration, seatLayoutLabel, seatSignalLabel } from "../../shared/seat-input.mjs";
 import { CRATES, LIFT_MS, QuaysideRound, TOTAL_CRATES } from "./game.mjs";
 import { GRIP_FILTER_MS, GripCalibration, KeyboardInput, ModuleInput, gripPercent, moduleProblem, pairedInputs } from "./input.mjs";
 import { download, loadRounds, saveRound, startingLevel } from "./results.mjs";
@@ -218,7 +218,7 @@ function begin(newConfig) {
   lastAligned = null;
   clearConnectionError();
   calibration = { seat: null, grip: null };
-  seatCapture = seat.source === "keyboard" ? null : new Calibration();
+  seatCapture = seat.source === "keyboard" ? null : new SeatCalibration();
   gripCapture = grip.source === "keyboard" ? null : new GripCalibration();
   text("session-mode", config.mode === "crew" ? "Crew round" : "Solo round");
   if (roundsSinceBreak >= 3) {
@@ -262,7 +262,7 @@ function togglePause() {
 }
 
 function resetAfterPause() {
-  seatCapture?.resetCapture();
+  seatCapture?.cancel();
   gripCapture?.resetCapture();
   if (round?.crate) {
     round.crate.liftHold = 0;
@@ -420,16 +420,15 @@ function renderCalibration() {
   const capture = waitingOnSeat ? seatCapture : gripCapture;
   const pose = capture?.pose;
   if (!pose) return;
-  const copy = waitingOnSeat
-    ? (pose.direction === "neutral" ? "Sit upright and still for 3 seconds." : "Hold a comfortable lean for 2 seconds.")
-    : pose.copy;
+  const copy = waitingOnSeat ? poseInstruction(pose) + " Hold for " + pose.duration / 1000 + " seconds." : pose.copy;
   sessionMessage(pose.title, copy, waitingOnSeat ? "Seat calibration" : "Grip calibration");
-  $("capture").hidden = !pose.manual || capture.capturing || manualPause || automaticPause;
+  $("capture").hidden = !(waitingOnSeat || pose.manual) || capture.capturing || manualPause || automaticPause;
+  text("capture", waitingOnSeat ? "Begin hold" : "Begin 3-second capture");
   $("session-info").hidden = false;
   $("provision").hidden = true;
-  const warning = !waitingOnSeat ? capture.warning : "";
-  $("session-note").hidden = !warning;
-  text("session-note", warning);
+  const note = capture.warning || (waitingOnSeat && seat.latest ? seatSignalLabel(seat.latest) : "");
+  $("session-note").hidden = !note;
+  text("session-note", note);
   setProgress(capture.progress);
   const check = !waitingOnSeat && capture.result;
   setGauge(check && grip.latest ? gripPercent(grip.latest.sum, check) : 0,
@@ -449,6 +448,7 @@ function renderRound() {
   switch (state) {
     case "ready":
       message = ["Ready at the deck", "Bring the hook to centre and relax your grip.", "Centre the hook · Relax grip"];
+      if (calibration.seat) note = seatLayoutLabel(calibration.seat.seat_channels);
       break;
     case "reach": {
       const notices = {
@@ -485,7 +485,7 @@ function renderRound() {
       message = ["Back to the boat", "Bring the hook to centre for the next crate.", "Return to centre"];
   }
   sessionMessage(...message);
-  $("session-info").hidden = !crate;
+  $("session-info").hidden = !crate && !note;
   $("provision").hidden = !crate;
   $("session-note").hidden = !note;
   text("session-note", note);
@@ -576,8 +576,11 @@ setupForm.addEventListener("submit", event => {
 });
 
 $("capture").addEventListener("click", () => {
-  gripCapture.warning = "";
-  gripCapture.begin();
+  if (phase !== "calibrate" || manualPause || automaticPause) return;
+  const capture = !calibration.seat && seatCapture ? seatCapture : gripCapture;
+  if (!capture) return;
+  capture.warning = "";
+  capture.begin();
 });
 $("help").addEventListener("click", () => {
   if (!manualPause && ["connect", "calibrate", "play"].includes(phase)) togglePause();

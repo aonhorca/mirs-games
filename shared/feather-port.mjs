@@ -6,10 +6,10 @@ export function parseFsrSample(line, { role = "seat", allowUntagged = true, allo
   else if (!raw && !allowUntagged) return null;
 
   if ((!raw && fields.length !== 5) || fields.some(field => !/^\d+$/.test(field))) return null;
-  const quadrants = fields.map(Number);
-  const time = raw ? Math.floor(performance.now()) >>> 0 : quadrants.shift();
-  if (time > 0xffffffff || quadrants.some(value => value > 4095)) return null;
-  return { time, quadrants };
+  const channels = fields.map(Number);
+  const time = raw ? Math.floor(performance.now()) >>> 0 : channels.shift();
+  if (time > 0xffffffff || channels.some(value => value > 4095)) return null;
+  return { time, channels };
 }
 
 const SERIAL_CONTEXT_HELP = "Open the game directly in desktop Chrome to connect the USB Feather.";

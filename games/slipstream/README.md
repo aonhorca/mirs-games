@@ -14,20 +14,20 @@ Open [Slipstream on localhost](http://127.0.0.1:4174/games/slipstream/) in deskt
 
 ## Set up the Feather
 
-Connect one force-sensitive resistor voltage divider per seat quadrant. Each reading should rise with pressure.
+Connect one force-sensitive resistor voltage divider per seat quadrant. Each reading should rise with pressure. The four physical corners can be connected in any order.
 
-| Quadrant | Feather pin |
+| Channel | Feather pin |
 | --- | --- |
-| Front left | A2 |
-| Front right | A3 |
-| Back left | A4 |
-| Back right | A5 |
+| CH1 | A2 |
+| CH2 | A3 |
+| CH3 | A4 |
+| CH4 | A5 |
 
-1. In Arduino IDE, select **Adafruit Feather ESP32 V2** and upload [slipstream_seat.ino](../../firmware/slipstream_seat/slipstream_seat.ino). Reflash boards running the older two-sensor sketch to enable the rear inputs.
-2. Use a USB data cable and check for `t_ms,fl,fr,bl,br` in the Serial Monitor at 115200 baud. The sketch samples all four sensors at 50 Hz as raw 12-bit readings. Check that each channel responds to pressure in the corresponding quadrant. Close the Serial Monitor before connecting in Chrome.
-3. In Slipstream, choose **Feather seat**, select **Connect Feather**, and select the board’s USB serial port. Start with your normal weight on the seat. The upright hold records your own baseline pressure. Shift left and right for the next holds and watch the four live readings to confirm the sensors respond. Return upright for the departure countdown.
+1. In Arduino IDE, select **Adafruit Feather ESP32 V2** and upload [slipstream_seat.ino](../../firmware/slipstream_seat/slipstream_seat.ino). Reflash boards running the older two-sensor sketch to enable all four inputs.
+2. Use a USB data cable and check for `t_ms,ch1,ch2,ch3,ch4` in the Serial Monitor at 115200 baud. The sketch samples all four sensors at 50 Hz as raw 12-bit readings. Check that each channel responds to pressure in the corresponding quadrant. Close the Serial Monitor before connecting in Chrome.
+3. In Slipstream, choose **Feather seat**, select **Connect Feather**, and select the board’s USB serial port. Start with your normal weight on the seat. The upright hold records your own baseline pressure. Follow the forward, back, left, and right prompts and start each hold once in position. The game learns the four corner assignments from those holds and displays the result. Return upright for the departure countdown.
 
-Slipstream adds the front and back readings on each side to steer. It also accepts the tagged `seat,t_ms,fl,fr,bl,br` stream from the [Waypoint sketch](../../firmware/quayside_feather/quayside_feather.ino) when that sketch is configured for the seat. It also accepts four ADC readings without a board timestamp, in `fl,fr,bl,br` order, and timestamps them on receipt. You can use the same four-sensor seat across Slipstream, Beacon and Quayside over USB.
+Slipstream steers with the learned left–right axis. It accepts tagged `seat,t_ms,ch1,ch2,ch3,ch4` from the [Waypoint sketch](../../firmware/quayside_feather/quayside_feather.ino) and four ADC readings without a board timestamp. You can use the same four-channel seat across Slipstream, Beacon and Quayside over USB.
 
 The voyage pauses when seat pressure drops or the sensor stream stops. Put weight back on the seat to resume. Select **Disconnect Feather** in the harbour to release the port.
 
